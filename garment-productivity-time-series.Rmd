@@ -1,0 +1,1170 @@
+---
+title:  "![](https://www.udea.edu.co/wps/wcm/connect/udea/99fc43e7-7a64-45bd-97fc-96639b70813d/logosimbolo-vertical.png?MOD=AJPERES&CVID=ljeLvHr){width=1in}"
+subtitle: "INGENIERÍA DE SISTEMAS<br>Curso de Métodos Estadísticos<br>Proyecto Final - Tema: <u>Series de Tiempo</u>"
+date: "`r Sys.Date()`"
+author: "Integrantes: ________________ , ________________ , ________________ , ________________"
+version: "1.0"
+output: html_notebook
+---
+
+#### Versión: `r rmarkdown::metadata$version`
+
+------------------------------------------------------------------------
+
+# Productividad de los Empleados de una Fábrica de Confecciones
+
+### Instalación y carga de paquetes
+
+```{r}
+# Instalar los paquetes si es necesario
+#install.packages(c("dplyr", "lubridate", "zoo", "tseries", "forecast", "lmtest"))
+
+# Cargar paquetes
+library(dplyr)     # Manipulación de datos: mutate(), filter(), group_by(), summarise(), %>%
+library(lubridate) # Manejo de fechas: mdy(), wday(), floor_date()
+library(zoo)       # rollmean(), rollapply(), na.approx()
+library(tseries)   # adf.test(), kpss.test()
+library(forecast)  # auto.arima(), Arima(), ndiffs(), nsdiffs(), checkresiduals(), forecast(), accuracy()
+library(lmtest)    # coeftest()
+```
+
+# 1. CONJUNTO DE DATOS
+
+## 1.1. Contexto
+
+El conjunto de datos **Productivity Prediction of Garment Employees** proviene del repositorio de aprendizaje automático de la Universidad de California en Irvine ([UCI Machine Learning Repository - ID 597](https://archive.ics.uci.edu/dataset/597/productivity+prediction+of+garment+employees)). Fue recolectado manualmente en una **fábrica de confecciones de Bangladesh**, país en el que la industria textil es uno de los principales motores de la economía, y validado por expertos del sector. Contiene **1197 registros** del desempeño diario de los equipos de trabajo de la planta entre el **1 de enero y el 11 de marzo de 2015**.
+
+La industria de la confección es intensiva en mano de obra y trabaja bajo una gran presión de demanda global. Por ello, la gerencia fija diariamente una **productividad objetivo** a cada equipo y luego registra la **productividad real** alcanzada. La situación problema es que, con frecuencia, la productividad real no coincide con la meta, lo que genera pérdidas y retrasos en la producción. Así, la gerencia desea responder preguntas como:
+
+- ¿Cómo evoluciona la productividad de la fábrica a lo largo del tiempo?
+
+- ¿Existen patrones que se repitan cada semana laboral (sábado a jueves)?
+
+- ¿Se cumple, en promedio, la meta de productividad?
+
+- ¿Qué productividad se puede esperar para los próximos días, con el fin de planear la producción?
+
+Cada registro corresponde a un **equipo** de un **departamento** (costura o acabado) en un **día** determinado, e incluye la meta de productividad, el tiempo estándar de la tarea, el trabajo en proceso, las horas extra, los incentivos, los tiempos muertos, el número de trabajadores y la productividad real alcanzada.
+
+## 1.2. Variables
+
+| Variable | Descripción | Unidad de medida | Tipo |
+|----|----|----|----|
+| `date` | Fecha de la observación. | *mm/dd/aaaa* | Fecha |
+| `quarter` | Porción (semana) del mes. El mes se divide en cuatro o cinco porciones. | *Quarter1 ... Quarter5* | Ordinal |
+| `department` | Departamento asociado al registro. | *sewing, finishing* | Nominal |
+| `day` | Día de la semana (la fábrica no trabaja los viernes). | *Saturday ... Thursday* | Nominal |
+| `team` | Número del equipo de trabajo. | *1 ... 12* | Nominal |
+| `targeted_productivity` | Productividad objetivo fijada por la gerencia para cada equipo y día. | *[0, 1]* | Continua |
+| `smv` | *Standard Minute Value*: tiempo asignado para completar una tarea. | *min* | Continua |
+| `wip` | *Work in progress*: número de prendas sin terminar. | *\#* | Discreta |
+| `over_time` | Tiempo extra trabajado por el equipo. | *min* | Continua\* |
+| `incentive` | Incentivo económico que motiva una acción particular. | *BDT* (taka) | Continua\* |
+| `idle_time` | Tiempo en que la producción se interrumpió por diversas causas. | *min* | Continua |
+| `idle_men` | Número de trabajadores inactivos por la interrupción de la producción. | *\#* | Discreta |
+| `no_of_style_change` | Número de cambios en el estilo de un producto particular. | *\#* | Discreta |
+| `no_of_workers` | Número de trabajadores del equipo. | *\#* | Continua\*\* |
+| `actual_productivity` | Porcentaje real de productividad alcanzado por los trabajadores. | *[0, 1]* (puede superar 1) | Continua |
+
+###### (\*) *Se registran como enteros, pero pueden considerarse continuas por la gran cantidad de valores distintos.* (\*\*) *Incluye valores fraccionarios, como 30.5, debido a trabajadores de medio turno.*
+
+La variable principal para el análisis de series de tiempo es:
+
+`actual_productivity`
+
+Al promediarla por día se obtiene la **productividad real promedio diaria de la fábrica**, que es una variable **continua** medida en proporción (0 a 1), indexada por la variable de tipo **fecha** `date`.
+
+```{r}
+# Cargar el conjunto de datos, del archivo CSV
+datos_garment <- read.csv("datasets/garments_worker_productivity.csv")
+
+# Previsualizar los primeros registros
+head(datos_garment)
+```
+
+```{r}
+# Inspeccionar la estructura del conjunto de datos (tipos de variables)
+str(datos_garment)
+cat("\n\n")
+
+# Dimensión: número de registros y de variables
+dim(datos_garment)
+```
+
+**Interpretación de los resultados:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Cuántos registros y variables tiene el dataset? ¿Qué tipo asigna R a cada variable y cuáles deben convertirse (fecha, factores)?
+
+_Escriba aquí su análisis..._
+:::
+
+# 2. ANÁLISIS EXPLORATORIO DE DATOS (EDA)
+
+## 2.1. Tratamiento preliminar
+
+### Valores faltantes, duplicados y categorías
+
+```{r}
+# Valores faltantes por variable
+colSums(is.na(datos_garment))
+```
+
+```{r}
+# Registros duplicados
+sum(duplicated(datos_garment))
+```
+
+```{r}
+# Categorías de la variable departamento (antes de la limpieza)
+table(datos_garment$department)
+```
+
+**Interpretación de los resultados:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Qué variables tienen valores faltantes y por qué? ¿Hay duplicados? ¿Qué problemas se observan en las categorías?
+
+_Escriba aquí su análisis..._
+:::
+
+### Limpieza y conversión de variables
+
+```{r}
+# Limpieza y conversión de tipos
+datos_garment <- datos_garment %>%
+  mutate(
+    date = mdy(date),                                   # Texto "m/d/aaaa" -> Date
+    department = trimws(department),                    # Elimina espacios sobrantes ("finishing ")
+    department = ifelse(department == "sweing", "sewing", department), # Corrige el error tipográfico
+    department = as.factor(department),                 # Nominal
+    quarter = as.factor(quarter),                       # Nominal (semana del mes)
+    day = factor(day, levels = c("Saturday", "Sunday", "Monday",
+                                 "Tuesday", "Wednesday", "Thursday")), # Día laboral
+    team = as.factor(team)                              # Nominal (identificador del equipo)
+  )
+
+str(datos_garment)
+cat("\n\n")
+table(datos_garment$department)
+```
+
+```{r}
+# Estadísticas descriptivas de la productividad real (nivel registro equipo-día)
+summary(datos_garment$actual_productivity)
+cat("\n\n")
+
+# Registros con productividad mayor a 1 (por encima del 100 %)
+sum(datos_garment$actual_productivity > 1)
+```
+
+**Interpretación de los resultados:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Quedaron bien convertidas las variables? ¿Qué indican los valores de productividad mayores a 1? ¿Deben eliminarse?
+
+_Escriba aquí su análisis..._
+:::
+
+### Agregación diaria de la productividad
+
+Cada fecha tiene varios registros (uno por equipo y departamento). Para construir **una única serie de tiempo** se calcula, para cada día, la productividad real promedio de todos los equipos.
+
+```{r}
+# Serie diaria: promedio de la productividad de todos los equipos
+datos_diarios <- datos_garment %>%
+  group_by(date) %>%                                   # Agrupa por día
+  summarise(
+    productividad_real = mean(actual_productivity),    # Productividad promedio del día
+    productividad_objetivo = mean(targeted_productivity), # Meta promedio del día
+    equipos = n()                                       # Número de registros del día
+  )
+
+head(datos_diarios, 10)
+cat("\n\n")
+nrow(datos_diarios)
+```
+
+### Regularización del calendario laboral
+
+Un objeto `ts` exige observaciones **igualmente espaciadas**. La fábrica trabaja de sábado a jueves (el viernes es el día de descanso), por lo que se construye el calendario de días laborales completo y se verifica si falta algún día.
+
+```{r}
+# Calendario de días laborales (todos los días, excepto viernes)
+calendario <- data.frame(
+  date = seq(min(datos_diarios$date), max(datos_diarios$date), by = "day")
+) %>%
+  filter(wday(date, week_start = 1) != 5) # 5 = viernes cuando la semana inicia en lunes
+
+nrow(calendario)
+```
+
+```{r}
+# Unir el calendario con la serie diaria e identificar días faltantes
+datos_diarios <- calendario %>%
+  left_join(datos_diarios, by = "date")
+
+datos_diarios[is.na(datos_diarios$productividad_real), ]
+```
+
+```{r}
+# Imputar el día faltante por interpolación lineal entre sus vecinos
+datos_diarios <- datos_diarios %>%
+  mutate(
+    imputado = is.na(productividad_real),
+    productividad_real = na.approx(productividad_real),
+    productividad_objetivo = na.approx(productividad_objetivo),
+    dia_semana = weekdays(date)
+  )
+
+sum(is.na(datos_diarios$productividad_real))
+cat("\n\n")
+nrow(datos_diarios)
+cat("\n\n")
+head(datos_diarios$dia_semana, 7)
+```
+
+**Interpretación de los resultados:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Cuántos días laborales hay y cuántos tienen datos? ¿Qué día faltaba y cómo se trató? ¿Por qué es necesario regularizar el calendario?
+
+_Escriba aquí su análisis..._
+:::
+
+### Creación del objeto Serie de Tiempo en R
+
+```{r}
+# Crear el objeto de series de tiempo
+serie_prod <- ts(
+  datos_diarios$productividad_real,
+  frequency = 6 # Número de observaciones por ciclo: una semana laboral de 6 días (sábado a jueves)
+)
+
+serie_prod
+```
+
+```{r}
+# Verificar la clase, inicio, fin y número de observaciones
+class(serie_prod)
+start(serie_prod)
+end(serie_prod)
+length(serie_prod)
+```
+
+> **Nota:** Como `frequency = 6`, el índice interno de la serie se mide en **semanas laborales**: el tiempo 1 corresponde a la primera semana, el 2 a la segunda, y así sucesivamente. La primera observación (jueves 1 de enero) ocupa la posición 1 de la semana 1.
+
+## 2.2. Descripción de los datos
+
+```{r}
+# Estadísticas descriptivas de la serie diaria
+summary(serie_prod)
+cat("\n\n")
+cat("Desviación estándar: ", sd(serie_prod), "\n")
+cat("Coeficiente de variación (%): ", 100 * sd(serie_prod) / mean(serie_prod))
+```
+
+```{r}
+# Gráfica de la serie original usando las fechas reales
+plot(
+  x = datos_diarios$date,
+  y = datos_diarios$productividad_real,
+  type = "l",
+  col = "blue",
+  lwd = 1.5,
+  ylim = c(0.55, 0.90),
+  main = "Productividad real promedio diaria de la fábrica",
+  xlab = "Fecha",
+  ylab = "Productividad real (0 - 1)"
+)
+
+# Agregar la productividad objetivo (meta) promedio
+lines(
+  x = datos_diarios$date,
+  y = datos_diarios$productividad_objetivo,
+  col = "darkorange",
+  lwd = 2,
+  lty = 2
+)
+
+# Marcar el dato imputado
+points(
+  x = datos_diarios$date[datos_diarios$imputado],
+  y = datos_diarios$productividad_real[datos_diarios$imputado],
+  col = "red",
+  pch = 19
+)
+
+legend(
+  "bottomleft",
+  legend = c("Productividad real", "Productividad objetivo", "Dato imputado"),
+  col = c("blue", "darkorange", "red"),
+  lty = c(1, 2, NA),
+  pch = c(NA, NA, 19),
+  lwd = 2,
+  cex = 0.8
+)
+```
+
+**Interpretación de la gráfica:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Qué nivel tiene la serie? ¿Se observa tendencia, estacionalidad, cambios de nivel o valores atípicos? ¿Cómo se compara la productividad real con la meta?
+
+_Escriba aquí su análisis..._
+:::
+
+# 3. MODELO DE SERIES DE TIEMPO (ARIMA o SARIMA)
+
+## 3.1. Variable(s) objetivo
+
+La variable a estudiar como serie temporal es la **productividad real promedio diaria** (`actual_productivity` agregada por día). A continuación se obtienen visualizaciones preliminares para reconocer si se requiere un remuestreo.
+
+```{r}
+# Productividad diaria por departamento
+prod_departamento <- datos_garment %>%
+  group_by(date, department) %>%
+  summarise(productividad = mean(actual_productivity), .groups = "drop")
+
+sewing <- prod_departamento %>% filter(department == "sewing")
+finishing <- prod_departamento %>% filter(department == "finishing")
+
+plot(
+  x = sewing$date,
+  y = sewing$productividad,
+  type = "l",
+  col = "darkgreen",
+  lwd = 1.5,
+  ylim = range(prod_departamento$productividad),
+  main = "Productividad real diaria por departamento",
+  xlab = "Fecha",
+  ylab = "Productividad real (0 - 1)"
+)
+
+lines(x = finishing$date, y = finishing$productividad, col = "purple", lwd = 1.5)
+
+legend(
+  "bottomleft",
+  legend = c("Costura (sewing)", "Acabado (finishing)"),
+  col = c("darkgreen", "purple"),
+  lwd = 2,
+  cex = 0.8
+)
+```
+
+**Interpretación de la gráfica:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Ambos departamentos se comportan igual? ¿Cuál es más variable? ¿Conviene modelarlos juntos o por separado?
+
+_Escriba aquí su análisis..._
+:::
+
+```{r}
+# Gráfica de la serie por día de la semana
+boxplot(
+  productividad_real ~ factor(dia_semana, levels = c("Saturday", "Sunday", "Monday",
+                                                     "Tuesday", "Wednesday", "Thursday")),
+  data = datos_diarios,
+  col = topo.colors(6),
+  cex.axis = 0.75,
+  main = "Productividad real por día de la semana",
+  xlab = "Día de la semana",
+  ylab = "Productividad real (0 - 1)"
+)
+```
+
+**Interpretación de la gráfica:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Hay días de la semana con mayor o menor productividad? ¿Las diferencias son sistemáticas? ¿Qué sugiere esto sobre la estacionalidad semanal?
+
+_Escriba aquí su análisis..._
+:::
+
+### Suavizado de la serie con media móvil (6 días)
+
+```{r}
+# Calcular la media móvil de 6 días (una semana laboral)
+media_movil_6 <- rollmean(
+  serie_prod,
+  k = 6,
+  fill = NA,
+  align = "center"
+)
+
+# Graficar la serie original y la media móvil
+plot(
+  x = datos_diarios$date,
+  y = datos_diarios$productividad_real,
+  type = "l",
+  col = "gray60",
+  lwd = 1,
+  main = "Productividad: serie original y media móvil de 6 días",
+  xlab = "Fecha",
+  ylab = "Productividad real (0 - 1)"
+)
+
+lines(x = datos_diarios$date, y = media_movil_6, col = "red", lwd = 3)
+```
+
+**Interpretación de la gráfica:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Qué revela la media móvil que no era evidente en la serie original?
+
+_Escriba aquí su análisis..._
+:::
+
+### Remuestreo de la serie temporal
+
+```{r}
+# Crear una serie semanal (semana laboral que inicia el sábado)
+datos_semanales <- datos_diarios %>%
+  mutate(semana = floor_date(date, unit = "week", week_start = 6)) %>% # 6 = sábado
+  group_by(semana) %>%
+  summarise(
+    productividad_promedio = mean(productividad_real),
+    dias = n()
+  )
+
+datos_semanales
+```
+
+```{r}
+# Graficar la serie semanal
+plot(
+  x = datos_semanales$semana,
+  y = datos_semanales$productividad_promedio,
+  type = "b",
+  pch = 19,
+  col = "darkgreen",
+  lwd = 2,
+  main = "Productividad semanal promedio",
+  xlab = "Semana (inicio sábado)",
+  ylab = "Productividad promedio (0 - 1)"
+)
+```
+
+**Interpretación de la gráfica:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿El remuestreo semanal aclara el comportamiento? ¿Conviene modelar la serie semanal o la diaria? Justifique.
+
+_Escriba aquí su análisis..._
+:::
+
+## 3.2. Construcción del modelo
+
+### 3.2.1. Descomposición de la Serie Temporal
+
+```{r}
+# Aplicar la descomposición STL
+descomposicion <- stl(
+  serie_prod,
+  s.window = "periodic" # Estacionalidad que se repite de forma constante
+)
+
+# Visualizar resultados
+plot(descomposicion, main = "Descomposición STL de la productividad diaria")
+```
+
+```{r}
+# Extraer los componentes de la descomposición
+componente_estacional <- descomposicion$time.series[, "seasonal"]
+componente_tendencia <- descomposicion$time.series[, "trend"]
+componente_residuo <- descomposicion$time.series[, "remainder"]
+
+# Efecto estacional de cada día de la semana laboral
+data.frame(
+  Dia = datos_diarios$dia_semana[1:6],
+  Efecto_estacional = round(as.numeric(componente_estacional[1:6]), 4)
+)
+```
+
+```{r}
+# Gráfica de la componente de tendencia
+plot(
+  x = datos_diarios$date,
+  y = componente_tendencia,
+  type = "l",
+  col = "blue",
+  lwd = 3,
+  main = "Componente de tendencia de la productividad",
+  xlab = "Fecha",
+  ylab = "Tendencia"
+)
+```
+
+```{r}
+# Gráfica de la componente estacional
+plot(
+  x = datos_diarios$date,
+  y = componente_estacional,
+  type = "l",
+  col = "darkgreen",
+  lwd = 2,
+  main = "Componente estacional de la productividad",
+  xlab = "Fecha",
+  ylab = "Efecto estacional"
+)
+abline(h = 0, lty = 2)
+```
+
+```{r}
+# Gráfica de la componente residual
+plot(
+  x = datos_diarios$date,
+  y = componente_residuo,
+  type = "l",
+  col = "firebrick",
+  lwd = 1.5,
+  main = "Componente residual de la productividad",
+  xlab = "Fecha",
+  ylab = "Residuo"
+)
+abline(h = 0, lty = 2)
+```
+
+```{r}
+# Peso relativo de cada componente (varianza)
+round(c(
+  Var_tendencia = var(componente_tendencia),
+  Var_estacional = var(componente_estacional),
+  Var_residuo = var(componente_residuo)
+), 6)
+```
+
+**Resultado de la descomposición:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* Interprete cada panel (data, seasonal, trend, remainder). ¿Qué componente domina la serie? ¿Qué tan importante es la estacionalidad?
+
+_Escriba aquí su análisis..._
+:::
+
+### 3.2.2. Comportamiento de estadísticos (media móvil y varianza) y estacionariedad
+
+```{r}
+# Media y desviación estándar móviles de 12 días (dos semanas laborales)
+media_movil_12 <- rollmean(serie_prod, k = 12, fill = NA, align = "right")
+desv_movil_12 <- rollapply(serie_prod, width = 12, FUN = sd, fill = NA, align = "right")
+
+par(mfrow = c(2, 1), mar = c(4, 4, 2, 1))
+
+plot(datos_diarios$date, media_movil_12, type = "l", col = "blue", lwd = 2,
+     main = "Media móvil de 12 días", xlab = "Fecha", ylab = "Media móvil")
+
+plot(datos_diarios$date, desv_movil_12, type = "l", col = "red", lwd = 2,
+     main = "Desviación estándar móvil de 12 días", xlab = "Fecha", ylab = "Desv. estándar")
+
+par(mfrow = c(1, 1))
+```
+
+```{r}
+# Media y varianza de cada semana laboral (cada ciclo estacional)
+semana <- floor(time(serie_prod))
+
+data.frame(
+  Semana = unique(semana),
+  Media = round(as.numeric(tapply(serie_prod, semana, mean)), 4),
+  Varianza = round(as.numeric(tapply(serie_prod, semana, var)), 5)
+)
+```
+
+**Interpretación de las gráficas:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿La media móvil y la desviación estándar móvil permanecen constantes? ¿Qué muestran la media y la varianza de cada semana (ciclo estacional)? ¿Hay evidencia de no estacionariedad?
+
+_Escriba aquí su análisis..._
+:::
+
+**PRUEBAS DE ESTACIONARIEDAD (ADF y KPSS)**
+
+| Prueba | Hipótesis nula (H₀) | Si p-value \< 0.05 |
+|--------|---------------------|--------------------|
+| ADF    | La serie NO es estacionaria | La serie es estacionaria |
+| KPSS   | La serie SÍ es estacionaria | La serie NO es estacionaria |
+
+```{r}
+# Prueba Dickey-Fuller Aumentada sobre la serie original
+adf.test(serie_prod)
+```
+
+```{r}
+# Prueba KPSS sobre la serie original
+kpss.test(serie_prod)
+```
+
+```{r}
+# Número de diferenciaciones estacionales (D) y no estacionales (d) sugeridas
+cat("No. D sugerido = ", nsdiffs(serie_prod), "\n")
+cat("No. d sugerido = ", ndiffs(serie_prod))
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Qué concluyen las pruebas ADF y KPSS? ¿Coinciden? ¿Cuántas diferenciaciones (d y D) se sugieren?
+
+_Escriba aquí su análisis..._
+:::
+
+**DIFERENCIACIÓN:**
+
+$$Y_t' = \nabla Y_t = Y_t - Y_{t-1}$$
+
+```{r}
+# Aplicar diferenciación de primer orden
+serie_diff <- diff(serie_prod)
+
+plot(
+  serie_diff,
+  col = "blue",
+  lwd = 1.5,
+  main = "Serie diferenciada de la productividad (d = 1)",
+  xlab = "Semana laboral",
+  ylab = "Diferencia de productividad"
+)
+abline(h = 0, col = "red", lty = 2)
+```
+
+```{r}
+# Pruebas de estacionariedad sobre la serie diferenciada
+adf.test(serie_diff)
+kpss.test(serie_diff)
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿La serie diferenciada oscila alrededor de cero? ¿Qué dicen las pruebas sobre la serie diferenciada?
+
+_Escriba aquí su análisis..._
+:::
+
+### 3.2.3. Determinación de los parámetros con Correlogramas (ACF y PACF)
+
+| Modelo    | ACF                           | PACF                          |
+|-----------|-------------------------------|-------------------------------|
+| AR(p)     | Decae gradualmente            | Se corta después del rezago p |
+| MA(q)     | Se corta después del rezago q | Decae gradualmente            |
+| ARMA(p,q) | Decae gradualmente            | Decae gradualmente            |
+
+> **Nota:** Como la serie tiene `frequency = 6`, el eje horizontal se mide en semanas laborales: el rezago 1 del eje corresponde a 6 días, el 2 a 12 días, etc. Los rezagos estacionales son 6, 12, 18, ...
+
+```{r}
+# Correlogramas de la serie original
+par(mfrow = c(1, 2))
+acf(serie_prod, lag.max = 24, main = "ACF - Serie original")
+pacf(serie_prod, lag.max = 24, main = "PACF - Serie original")
+par(mfrow = c(1, 1))
+```
+
+**Interpretación de las gráficas:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* Describa el patrón de la ACF y la PACF de la serie original. ¿Qué indican sobre la estacionariedad y la estacionalidad?
+
+_Escriba aquí su análisis..._
+:::
+
+```{r}
+# Correlogramas de la serie diferenciada (d = 1)
+par(mfrow = c(1, 2))
+acf(serie_diff, lag.max = 24, main = "ACF - Serie diferenciada")
+pacf(serie_diff, lag.max = 24, main = "PACF - Serie diferenciada")
+par(mfrow = c(1, 1))
+```
+
+**Interpretación de las gráficas:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Qué patrón muestran la ACF y la PACF de la serie diferenciada (se cortan o decaen)? ¿Qué valores de p y q sugieren? ¿Hay picos en los rezagos estacionales?
+
+_Escriba aquí su análisis..._
+:::
+
+### 3.2.4. Construcción de los modelos y significancia
+
+**Modelo ARIMA (selección automática, sin componente estacional)**
+
+```{r}
+# Ajustar modelo ARIMA automático
+modelo_arima <- auto.arima(
+  serie_prod,
+  seasonal = FALSE # Modelo estrictamente ARIMA
+)
+
+summary(modelo_arima)
+```
+
+```{r}
+# Significancia de los coeficientes (H0: coeficiente = 0)
+coeftest(modelo_arima)
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Qué modelo seleccionó auto.arima()? Explique el significado de p, d y q, los coeficientes y su significancia (coeftest), y las métricas AIC, RMSE, MAE y MAPE.
+
+_Escriba aquí su análisis..._
+:::
+
+**Modelo SARIMA (selección automática, con componente estacional)**
+
+```{r}
+# Ajustar modelo automático permitiendo componente estacional (s = 6)
+modelo_sarima <- auto.arima(
+  serie_prod,
+  seasonal = TRUE
+)
+
+summary(modelo_sarima)
+```
+
+```{r}
+coeftest(modelo_sarima)
+```
+
+```{r}
+# SARIMA forzado con diferenciación estacional para evaluar si la estacionalidad aporta
+modelo_sarima_s <- Arima(
+  serie_prod,
+  order = c(0, 1, 1),
+  seasonal = c(0, 1, 1) # (P, D, Q), s = 6 se toma de frequency
+)
+
+modelo_sarima_s
+coeftest(modelo_sarima_s)
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿El auto.arima() con seasonal = TRUE incluyó términos estacionales? ¿Qué ocurre al forzar una diferenciación estacional (sma1)? ¿Se justifica un SARIMA?
+
+_Escriba aquí su análisis..._
+:::
+
+**Diagnóstico de residuos del modelo ARIMA**
+
+```{r}
+# Gráficas de diagnóstico de residuos: serie, ACF e histograma
+checkresiduals(modelo_arima, test = FALSE)
+```
+
+```{r}
+# Prueba de Ljung-Box (H0: los residuos son independientes)
+Box.test(
+  residuals(modelo_arima),
+  lag = 12, # Dos semanas laborales
+  type = "Ljung-Box",
+  fitdf = 4 # p + q = 2 + 2
+)
+```
+
+```{r}
+# Prueba de normalidad de Shapiro-Wilk (H0: los residuos son normales)
+shapiro.test(residuals(modelo_arima))
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Los residuos se comportan como ruido blanco (gráfica, ACF, histograma)? ¿Qué concluye la prueba de Ljung-Box? ¿Son normales?
+
+_Escriba aquí su análisis..._
+:::
+
+### 3.2.5. Ajuste a la predicción del modelo
+
+```{r}
+# Valores observados frente a valores ajustados
+plot(
+  serie_prod,
+  col = "gray40",
+  lwd = 1.5,
+  main = "Productividad: valores observados vs ajustados",
+  xlab = "Semana laboral",
+  ylab = "Productividad real (0 - 1)"
+)
+lines(fitted(modelo_arima), col = "red", lwd = 2)
+legend("bottomleft", legend = c("Observado", "Ajustado ARIMA(2,1,2)"),
+       col = c("gray40", "red"), lwd = 2, cex = 0.8)
+```
+
+```{r}
+# Medidas de error dentro de la muestra
+accuracy(modelo_arima)
+```
+
+```{r}
+# Generar pronóstico para 6 días laborales (una semana)
+pronostico_arima <- forecast(modelo_arima, h = 6)
+pronostico_arima
+```
+
+```{r}
+# Visualización del pronóstico
+plot(
+  pronostico_arima,
+  main = "Pronóstico ARIMA de la productividad (6 días laborales)",
+  xlab = "Semana laboral",
+  ylab = "Productividad real (0 - 1)"
+)
+```
+
+**Interpretación de las gráficas:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Qué tan bien sigue el ajuste a la serie observada? ¿Qué predice el modelo para la próxima semana laboral? ¿Cómo se comportan los intervalos de confianza?
+
+_Escriba aquí su análisis..._
+:::
+
+### 3.2.6. Metodología Box-Jenkins
+
+| Etapa | Pregunta que responde | Herramientas en R |
+|-------|-----------------------|-------------------|
+| **1. Identificación** | ¿Es estacionaria? ¿Qué d, D, p, q, P, Q? | `ndiffs()`, `nsdiffs()`, `kpss.test()`, `acf()`, `pacf()` |
+| **2. Estimación** | ¿Cuánto valen los coeficientes? ¿Son significativos? | `Arima()`, `coeftest()` |
+| **3. Diagnóstico** | ¿Los residuos son ruido blanco? | `checkresiduals()`, `Box.test()` |
+| **4. Pronóstico** | ¿Qué tan bien pronostica datos no vistos? | `window()`, `forecast()`, `accuracy()` |
+
+# ETAPA 1: IDENTIFICACIÓN
+
+```{r}
+# Diferenciaciones sugeridas
+cat("No. D sugerido = ", nsdiffs(serie_prod), "\n")
+cat("No. d sugerido = ", ndiffs(serie_prod), "\n")
+cat("No. d sugerido sobre la serie diferenciada = ", ndiffs(serie_diff))
+```
+
+```{r}
+# ACF y PACF de la serie con d = 1 (rezagos en días)
+par(mfrow = c(1, 2))
+acf(as.numeric(serie_diff), lag.max = 18, main = "ACF - d = 1 (rezagos en días)")
+pacf(as.numeric(serie_diff), lag.max = 18, main = "PACF - d = 1 (rezagos en días)")
+par(mfrow = c(1, 1))
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* Con base en nsdiffs(), ndiffs(), KPSS y los correlogramas, ¿qué valores de d, D, p, q, P y Q se identifican? ¿Cuál es el modelo candidato?
+
+_Escriba aquí su análisis..._
+:::
+
+# ETAPA 2: ESTIMACIÓN
+
+```{r}
+# Estimar el modelo ARIMA(0,1,1)
+modelo_bj <- Arima(
+  serie_prod,
+  order = c(0, 1, 1) # (p, d, q)
+)
+
+modelo_bj
+```
+
+```{r}
+# Significancia de los coeficientes
+coeftest(modelo_bj)
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Cuánto vale el coeficiente estimado? ¿Es significativo? ¿Qué significa en términos prácticos?
+
+_Escriba aquí su análisis..._
+:::
+
+# ETAPA 3: DIAGNÓSTICO
+
+```{r}
+# Gráficas de diagnóstico de residuos
+checkresiduals(modelo_bj, test = FALSE)
+```
+
+```{r}
+# Prueba de Ljung-Box (H0: los residuos son independientes)
+Box.test(
+  residuals(modelo_bj),
+  lag = 12,
+  type = "Ljung-Box",
+  fitdf = 1 # p + q + P + Q = 0 + 1 + 0 + 0 = 1
+)
+```
+
+```{r}
+# Normalidad de los residuos
+shapiro.test(residuals(modelo_bj))
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Los residuos del modelo Box-Jenkins son ruido blanco? ¿Qué indica la prueba de Ljung-Box (con fitdf)? ¿Y la normalidad?
+
+_Escriba aquí su análisis..._
+:::
+
+**Verificación de sobreajuste (overfitting)**
+
+```{r}
+# Agregar un término AR no estacional: ARIMA(1,1,1)
+modelo_extra1 <- Arima(serie_prod, order = c(1, 1, 1))
+coeftest(modelo_extra1)
+```
+
+```{r}
+# Agregar un término MA no estacional: ARIMA(0,1,2)
+modelo_extra2 <- Arima(serie_prod, order = c(0, 1, 2))
+coeftest(modelo_extra2)
+```
+
+```{r}
+# Agregar un término AR estacional: SARIMA(0,1,1)(1,0,0)[6]
+modelo_extra3 <- Arima(serie_prod, order = c(0, 1, 1), seasonal = c(1, 0, 0))
+coeftest(modelo_extra3)
+```
+
+```{r}
+# Comparación de criterios de información (todos con d = 1 y D = 0)
+data.frame(
+  Modelo = c("ARIMA(0,1,1)", "ARIMA(1,1,1)", "ARIMA(0,1,2)",
+             "SARIMA(0,1,1)(1,0,0)[6]", "ARIMA(2,1,2) auto.arima"),
+  Parametros = c(1, 2, 2, 2, 4),
+  AIC = round(c(modelo_bj$aic, modelo_extra1$aic, modelo_extra2$aic,
+                modelo_extra3$aic, modelo_arima$aic), 2),
+  BIC = round(c(modelo_bj$bic, modelo_extra1$bic, modelo_extra2$bic,
+                modelo_extra3$bic, modelo_arima$bic), 2)
+)
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Los parámetros agregados son significativos? ¿Mejoran el AIC y el BIC? ¿Cómo se compara el modelo Box-Jenkins con el ARIMA(2,1,2) de auto.arima()?
+
+_Escriba aquí su análisis..._
+:::
+
+# ETAPA 4: PRONÓSTICO
+
+### Validación con datos de entrenamiento y prueba
+
+```{r}
+# Separar la serie: los últimos 6 días (una semana laboral) son la prueba
+h <- 6
+n <- length(serie_prod)
+
+entrenamiento <- window(serie_prod, end = time(serie_prod)[n - h])
+prueba <- window(serie_prod, start = time(serie_prod)[n - h + 1])
+
+cat("Entrenamiento: ", length(entrenamiento), " días\n")
+cat("Prueba: ", length(prueba), " días")
+```
+
+```{r}
+# Estimar los modelos SOLO con los datos de entrenamiento
+ajuste_arima <- Arima(entrenamiento, order = c(2, 1, 2))
+ajuste_sarima_s <- Arima(entrenamiento, order = c(0, 1, 1), seasonal = c(0, 1, 1))
+ajuste_bj <- Arima(entrenamiento, order = c(0, 1, 1))
+
+# Pronosticar los días de prueba
+f_arima <- forecast(ajuste_arima, h = h)
+f_sarima_s <- forecast(ajuste_sarima_s, h = h)
+f_bj <- forecast(ajuste_bj, h = h)
+f_ingenuo <- naive(entrenamiento, h = h) # Referencia: el último valor observado se repite
+
+# Errores de pronóstico en el conjunto de prueba
+errores <- rbind(
+  "ARIMA(2,1,2) auto.arima" = accuracy(f_arima, prueba)["Test set", c("RMSE", "MAE", "MAPE")],
+  "SARIMA(0,1,1)(0,1,1)[6]" = accuracy(f_sarima_s, prueba)["Test set", c("RMSE", "MAE", "MAPE")],
+  "ARIMA(0,1,1) Box-Jenkins" = accuracy(f_bj, prueba)["Test set", c("RMSE", "MAE", "MAPE")],
+  "Ingenuo (naive)" = accuracy(f_ingenuo, prueba)["Test set", c("RMSE", "MAE", "MAPE")]
+)
+
+round(errores, 4)
+```
+
+```{r}
+# Comparación gráfica del pronóstico con los valores reales de prueba
+plot(
+  f_bj,
+  include = 24,
+  main = "Validación: pronóstico vs valores reales (últimos 6 días)",
+  xlab = "Semana laboral",
+  ylab = "Productividad real (0 - 1)"
+)
+lines(prueba, col = "red", lwd = 2)
+lines(f_arima$mean, col = "darkgreen", lwd = 2, lty = 2)
+legend(
+  "bottomleft",
+  legend = c("ARIMA(0,1,1) Box-Jenkins", "ARIMA(2,1,2) auto.arima", "Valores reales"),
+  col = c("blue", "darkgreen", "red"),
+  lty = c(1, 2, 1),
+  lwd = 2,
+  cex = 0.8
+)
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* Compare RMSE, MAE y MAPE de los modelos en el conjunto de prueba. ¿Cuál pronostica mejor la última semana? ¿Qué muestra la gráfica?
+
+_Escriba aquí su análisis..._
+:::
+
+### Validación cruzada con origen móvil
+
+Como la prueba tiene solo 6 días, el resultado anterior depende mucho de esa semana en particular. Para obtener una comparación más robusta se usa la **validación cruzada de series de tiempo** (`tsCV()`): el modelo se reestima una y otra vez, avanzando el origen del pronóstico un día a la vez (a partir del día 30), y se registran los errores para horizontes de 1 a 6 días.
+
+```{r}
+# Funciones de pronóstico para cada modelo
+fc_arima <- function(x, h) forecast(Arima(x, order = c(2, 1, 2)), h = h)
+fc_bj <- function(x, h) forecast(Arima(x, order = c(0, 1, 1)), h = h)
+
+# Errores de pronóstico con origen móvil (horizontes 1 a 6 días)
+e_arima <- tsCV(serie_prod, fc_arima, h = 6, initial = 30)
+e_bj <- tsCV(serie_prod, fc_bj, h = 6, initial = 30)
+e_ingenuo <- tsCV(serie_prod, rwf, h = 6, initial = 30)
+
+# RMSE por horizonte de pronóstico
+rmse_h <- rbind(
+  "ARIMA(2,1,2) auto.arima" = sqrt(colMeans(e_arima^2, na.rm = TRUE)),
+  "ARIMA(0,1,1) Box-Jenkins" = sqrt(colMeans(e_bj^2, na.rm = TRUE)),
+  "Ingenuo (naive)" = sqrt(colMeans(e_ingenuo^2, na.rm = TRUE))
+)
+
+round(rmse_h, 4)
+```
+
+```{r}
+# RMSE por horizonte
+matplot(
+  t(rmse_h),
+  type = "b",
+  pch = 19,
+  lty = 1,
+  lwd = 2,
+  col = c("darkgreen", "blue", "gray50"),
+  main = "Validación cruzada: RMSE según el horizonte",
+  xlab = "Horizonte de pronóstico (días)",
+  ylab = "RMSE"
+)
+legend("topleft", legend = rownames(rmse_h), col = c("darkgreen", "blue", "gray50"),
+       lwd = 2, pch = 19, cex = 0.8)
+```
+
+**Interpretación:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Qué modelo tiene menor RMSE en cada horizonte? ¿Cambia la conclusión de la validación simple? ¿Qué modelo es más conveniente y por qué?
+
+_Escriba aquí su análisis..._
+:::
+
+### Pronóstico final
+
+```{r}
+# Pronóstico con el modelo seleccionado (ARIMA(2,1,2)), estimado con toda la serie
+pronostico_final <- forecast(modelo_arima, h = 6)
+pronostico_final
+```
+
+```{r}
+plot(
+  pronostico_final,
+  include = 30,
+  main = "Pronóstico final: próxima semana laboral",
+  xlab = "Semana laboral",
+  ylab = "Productividad real (0 - 1)"
+)
+lines(forecast(modelo_bj, h = 6)$mean, col = "red", lwd = 2, lty = 2)
+abline(h = mean(datos_diarios$productividad_objetivo), col = "darkorange", lty = 3, lwd = 2)
+legend("bottomleft", legend = c("ARIMA(2,1,2) seleccionado", "ARIMA(0,1,1) Box-Jenkins", "Meta promedio"),
+       col = c("blue", "red", "darkorange"), lty = c(1, 2, 3), lwd = 2, cex = 0.8)
+```
+
+```{r}
+# Meta promedio de productividad del período
+mean(datos_diarios$productividad_objetivo)
+```
+
+**Interpretación de la gráfica:**
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* ¿Qué productividad se espera la próxima semana? ¿Se cumplirá la meta? ¿Qué tan amplios son los intervalos? ¿Cómo se compara con el modelo Box-Jenkins?
+
+_Escriba aquí su análisis..._
+:::
+
+# RESUMEN Y CONCLUSIONES
+
+::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
+> ✍️ **Espacio para el análisis del grupo.**
+>
+> *Guía:* Resuma los hallazgos principales del proyecto: características de la serie, modelos construidos, resultado del diagnóstico, comparación entre auto.arima() y Box-Jenkins, modelo seleccionado y pronóstico. Incluya recomendaciones para la gerencia.
+
+_Escriba aquí su análisis..._
+:::

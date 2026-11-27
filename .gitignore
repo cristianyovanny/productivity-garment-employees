@@ -1,0 +1,71 @@
+
+# ==========================================
+# R - Archivos de sesión
+# ==========================================
+
+.Rhistory
+.Rapp.history
+.RData
+.RDataTmp
+.Ruserdata
+
+# ==========================================
+# RStudio - Configuración personal
+# ==========================================
+
+.Rproj.user/
+
+# ==========================================
+# R Markdown - Archivos temporales
+# ==========================================
+
+*.utf8.md
+*.knit.md
+
+# Caché generada por knitr
+*_cache/
+cache/
+
+# Archivos auxiliares de figuras
+*_files/
+
+# ==========================================
+# Archivos temporales y logs
+# ==========================================
+
+*.log
+*.tmp
+*.bak
+*~
+
+# ==========================================
+# Seguridad y variables de entorno
+# ==========================================
+
+.Renviron
+.env
+.env.*
+
+# Tokens OAuth
+.httr-oauth
+
+# ==========================================
+# Archivos del sistema operativo
+# ==========================================
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# Resultados de compilación de R
+# ==========================================
+
+*.Rcheck/
+*.tar.gz
+
+# ==========================================
+# RStudio Connect
+# ==========================================
+
+rsconnect/
