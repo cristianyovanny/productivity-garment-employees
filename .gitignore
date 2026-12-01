@@ -69,3 +69,8 @@ desktop.ini
 # ==========================================
 
 rsconnect/
+
+# Salidas auxiliares que no forman parte de la entrega
+garment-productivity-time-series.nb.html
+resultados/
+Proyecto_Final_Productividad.zip
