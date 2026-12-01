@@ -1,11 +1,29 @@
 ---
-title:  "![](https://www.udea.edu.co/wps/wcm/connect/udea/99fc43e7-7a64-45bd-97fc-96639b70813d/logosimbolo-vertical.png?MOD=AJPERES&CVID=ljeLvHr){width=1in}"
-subtitle: "INGENIERÍA DE SISTEMAS<br>Curso de Métodos Estadísticos<br>Proyecto Final - Tema: <u>Series de Tiempo</u>"
+title: "Productividad de equipos en una fábrica de confecciones"
+subtitle: "Ingeniería de Sistemas | Métodos Estadísticos | Proyecto final: series de tiempo"
 date: "`r Sys.Date()`"
 author: "Integrantes: ________________ , ________________ , ________________ , ________________"
-version: "1.0"
-output: html_notebook
+version: "2.0"
+output:
+  html_notebook:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    theme: flatly
+    highlight: tango
+    self_contained: true
 ---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 9, fig.height = 5.5, dpi = 140)
+options(width = 100)
+```
+
+<style>
+.interpretacion {background: #eef4fb; border-left: 4px solid #1f4e79; padding: 14px 18px; margin: 20px 0;}
+body {line-height: 1.65;} .main-container {max-width: 1150px;}
+</style>
 
 #### Versión: `r rmarkdown::metadata$version`
 
@@ -32,7 +50,7 @@ library(lmtest)    # coeftest()
 
 ## 1.1. Contexto
 
-El conjunto de datos **Productivity Prediction of Garment Employees** proviene del repositorio de aprendizaje automático de la Universidad de California en Irvine ([UCI Machine Learning Repository - ID 597](https://archive.ics.uci.edu/dataset/597/productivity+prediction+of+garment+employees)). Fue recolectado manualmente en una **fábrica de confecciones de Bangladesh**, país en el que la industria textil es uno de los principales motores de la economía, y validado por expertos del sector. Contiene **1197 registros** del desempeño diario de los equipos de trabajo de la planta entre el **1 de enero y el 11 de marzo de 2015**.
+El conjunto de datos **Productivity Prediction of Garment Employees** proviene del repositorio de aprendizaje automático de la Universidad de California en Irvine ([UCI Machine Learning Repository - ID 597](https://archive.ics.uci.edu/dataset/597/productivity+prediction+of+garment+employees)). Fue recolectado manualmente y validado por expertos del sector, según la ficha UCI. La ficha consultada no identifica la planta; por ello no se atribuye aquí un país o una empresa concretos. Contiene **1197 registros** del desempeño diario de los equipos de trabajo de la planta entre el **1 de enero y el 11 de marzo de 2015**.
 
 La industria de la confección es intensiva en mano de obra y trabaja bajo una gran presión de demanda global. Por ello, la gerencia fija diariamente una **productividad objetivo** a cada equipo y luego registra la **productividad real** alcanzada. La situación problema es que, con frecuencia, la productividad real no coincide con la meta, lo que genera pérdidas y retrasos en la producción. Así, la gerencia desea responder preguntas como:
 
@@ -58,15 +76,15 @@ Cada registro corresponde a un **equipo** de un **departamento** (costura o acab
 | `targeted_productivity` | Productividad objetivo fijada por la gerencia para cada equipo y día. | *[0, 1]* | Continua |
 | `smv` | *Standard Minute Value*: tiempo asignado para completar una tarea. | *min* | Continua |
 | `wip` | *Work in progress*: número de prendas sin terminar. | *\#* | Discreta |
-| `over_time` | Tiempo extra trabajado por el equipo. | *min* | Continua\* |
-| `incentive` | Incentivo económico que motiva una acción particular. | *BDT* (taka) | Continua\* |
+| `over_time` | Tiempo extra trabajado por el equipo. | *min* | Discreta |
+| `incentive` | Incentivo económico que motiva una acción particular. | *BDT* (taka) | Discreta |
 | `idle_time` | Tiempo en que la producción se interrumpió por diversas causas. | *min* | Continua |
 | `idle_men` | Número de trabajadores inactivos por la interrupción de la producción. | *\#* | Discreta |
 | `no_of_style_change` | Número de cambios en el estilo de un producto particular. | *\#* | Discreta |
-| `no_of_workers` | Número de trabajadores del equipo. | *\#* | Continua\*\* |
+| `no_of_workers` | Número de trabajadores del equipo. | *\#* | Cuantitativa con fracciones |
 | `actual_productivity` | Porcentaje real de productividad alcanzado por los trabajadores. | *[0, 1]* (puede superar 1) | Continua |
 
-###### (\*) *Se registran como enteros, pero pueden considerarse continuas por la gran cantidad de valores distintos.* (\*\*) *Incluye valores fraccionarios, como 30.5, debido a trabajadores de medio turno.*
+###### El archivo registra horas extra e incentivos como enteros; `no_of_workers` incluye valores fraccionarios como 30.5, cuya causa no se documenta en la ficha UCI. La clasificación se refiere a la medición registrada.
 
 La variable principal para el análisis de series de tiempo es:
 
@@ -93,12 +111,10 @@ dim(datos_garment)
 
 **Interpretación de los resultados:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Cuántos registros y variables tiene el dataset? ¿Qué tipo asigna R a cada variable y cuáles deben convertirse (fecha, factores)?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+El archivo contiene **1197 registros y 15 columnas**: 14 variables explicativas y la productividad real. Cada fila representa un equipo-departamento en una fecha, no un empleado individual. R importa `date`, `quarter`, `department` y `day` como texto; `team`, `wip`, `over_time`, `incentive`, `idle_men` y `no_of_style_change` como enteros, y las cinco restantes como numéricas de punto flotante. Se convierte `date` a `Date`, `department`, `day` y `team` a factores y `quarter` a factor ordenado. El almacenamiento como entero no convierte a `team` en una magnitud cuantitativa: es un identificador.
 :::
 
 # 2. ANÁLISIS EXPLORATORIO DE DATOS (EDA)
@@ -124,12 +140,10 @@ table(datos_garment$department)
 
 **Interpretación de los resultados:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Qué variables tienen valores faltantes y por qué? ¿Hay duplicados? ¿Qué problemas se observan en las categorías?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Solo `wip` tiene faltantes: **506 de 1197 registros (42.27 %)**. Todos corresponden a acabado y ninguno a costura, por lo que la ausencia está asociada al departamento; la base no permite establecer si se debe a que no aplica o a que no se registró. Se mantienen esos NA, sin sustituirlos por cero ni eliminar filas, pues `wip` no entra al modelo univariado. No hay filas completamente duplicadas. Aparecen tres etiquetas de departamento por espacios finales en `finishing` y por la escritura `sweing`; se unifican en dos categorías.
 :::
 
 ### Limpieza y conversión de variables
@@ -142,7 +156,7 @@ datos_garment <- datos_garment %>%
     department = trimws(department),                    # Elimina espacios sobrantes ("finishing ")
     department = ifelse(department == "sweing", "sewing", department), # Corrige el error tipográfico
     department = as.factor(department),                 # Nominal
-    quarter = as.factor(quarter),                       # Nominal (semana del mes)
+    quarter = factor(quarter, levels = paste0("Quarter", 1:5), ordered = TRUE), # Ordinal (porción del mes)
     day = factor(day, levels = c("Saturday", "Sunday", "Monday",
                                  "Tuesday", "Wednesday", "Thursday")), # Día laboral
     team = as.factor(team)                              # Nominal (identificador del equipo)
@@ -164,12 +178,10 @@ sum(datos_garment$actual_productivity > 1)
 
 **Interpretación de los resultados:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Quedaron bien convertidas las variables? ¿Qué indican los valores de productividad mayores a 1? ¿Deben eliminarse?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Después de la conversión hay 506 registros de acabado (`finishing`) y 691 de costura (`sewing`), fechas válidas y 12 identificadores de equipo. La productividad por registro tiene media 0.7351, mediana 0.7733 y rango 0.2337 a 1.1204. Hay **37 valores mayores que 1**. Aunque UCI describe un rango nominal de 0 a 1, estos registros lo exceden; podrían representar rendimientos superiores al estándar o anomalías que requieren validación con la fuente. No se eliminan ni recortan automáticamente, porque no hay evidencia para declararlos errores. Su conservación se documenta como limitación. Los valores fraccionarios de trabajadores se conservan; la base no documenta su causa y no se afirma que sean necesariamente medios turnos.
 :::
 
 ### Agregación diaria de la productividad
@@ -220,7 +232,8 @@ datos_diarios <- datos_diarios %>%
     imputado = is.na(productividad_real),
     productividad_real = na.approx(productividad_real),
     productividad_objetivo = na.approx(productividad_objetivo),
-    dia_semana = weekdays(date)
+    dia_semana = c("Sunday", "Monday", "Tuesday", "Wednesday",
+                   "Thursday", "Friday", "Saturday")[wday(date)]
   )
 
 sum(is.na(datos_diarios$productividad_real))
@@ -232,12 +245,12 @@ head(datos_diarios$dia_semana, 7)
 
 **Interpretación de los resultados:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Cuántos días laborales hay y cuántos tienen datos? ¿Qué día faltaba y cómo se trató? ¿Por qué es necesario regularizar el calendario?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Entre el 1 de enero y el 11 de marzo de 2015 hay **60 posiciones en el calendario sin viernes**, de las cuales 59 tienen observaciones. Falta el sábado **21 de febrero de 2015**. Se interpola en el índice de jornadas entre el jueves 19 y el domingo 22: productividad real 0.6722569 y objetivo 0.7375. Se marca `imputado = TRUE` y no se inventa un número de equipos. La ausencia no prueba que la planta estuviera abierta ese día: regularizar es un supuesto de trabajo. Un paso de la serie equivale a una jornada y seis pasos a un ciclo semanal, no a seis días calendario consecutivos.
+
+La agregación es una **media simple de registros equipo-departamento**, con 15 a 24 registros por fecha; no es una productividad ponderada por trabajadores ni por producción. Esta definición se mantiene para comparar real y objetivo. En la validación móvil se excluyen objetivos imputados y orígenes que utilizarían un vecino aún futuro al interpolar.
 :::
 
 ### Creación del objeto Serie de Tiempo en R
@@ -260,7 +273,7 @@ end(serie_prod)
 length(serie_prod)
 ```
 
-> **Nota:** Como `frequency = 6`, el índice interno de la serie se mide en **semanas laborales**: el tiempo 1 corresponde a la primera semana, el 2 a la segunda, y así sucesivamente. La primera observación (jueves 1 de enero) ocupa la posición 1 de la semana 1.
+> **Nota:** Como `frequency = 6`, el índice interno de la serie se mide en **semanas laborales**: el tiempo 1 corresponde a la primera semana, el 2 a la segunda, y así sucesivamente. La primera observación (jueves 1 de enero) ocupa la posición 1 del primer bloque. Estos bloques empiezan el jueves y no coinciden con las semanas calendario de sábado a jueves del remuestreo. Las fechas reales se conservan por separado.
 
 ## 2.2. Descripción de los datos
 
@@ -316,12 +329,12 @@ legend(
 
 **Interpretación de la gráfica:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Qué nivel tiene la serie? ¿Se observa tendencia, estacionalidad, cambios de nivel o valores atípicos? ¿Cómo se compara la productividad real con la meta?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+La media diaria es **73.33 %**, la mediana 73.11 %, la desviación estándar 4.76 puntos porcentuales y el coeficiente de variación 6.49 %. El rango diario va de 63.41 % a 85.50 %. Se observan niveles altos al inicio y al final de enero, una caída marcada desde mediados de febrero y recuperación en marzo; no una tendencia lineal uniforme. La oscilación semanal es pequeña frente a esos cambios de nivel. El máximo diario requiere atención, pero no basta por sí solo para declarar un dato erróneo.
+
+La meta media es **72.93 %**: la diferencia media real-meta es apenas **0.40 puntos porcentuales**. La productividad real alcanza o supera la meta en 32 de las 60 posiciones (la imputada no cumple), equivalentes a 32 de los 59 días observados. Superar la meta en promedio no significa cumplirla todos los días.
 :::
 
 # 3. MODELO DE SERIES DE TIEMPO (ARIMA o SARIMA)
@@ -364,12 +377,10 @@ legend(
 
 **Interpretación de la gráfica:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Ambos departamentos se comportan igual? ¿Cuál es más variable? ¿Conviene modelarlos juntos o por separado?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Los departamentos no se comportan igual. La media de sus promedios diarios es aproximadamente 75.2 % en acabado y 72.2 % en costura; sus desviaciones estándar diarias son 7.78 y 3.98 puntos porcentuales, respectivamente. Acabado es más variable. Para la pregunta de planificación global se conserva la serie agregada, pero se pierde heterogeneidad y los cambios en la composición de equipos pueden mover el promedio. Para decisiones específicas conviene evaluar modelos separados por departamento; este proyecto no afirma haberlos validado.
 :::
 
 ```{r}
@@ -388,12 +399,10 @@ boxplot(
 
 **Interpretación de la gráfica:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Hay días de la semana con mayor o menor productividad? ¿Las diferencias son sistemáticas? ¿Qué sugiere esto sobre la estacionalidad semanal?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Los promedios diarios por día son: sábado 74.1 %, domingo 72.8 %, lunes 73.4 %, martes 74.2 %, miércoles 73.1 % y jueves 72.4 %. Martes y sábado aparecen por encima de jueves, pero las cajas se solapan y la diferencia máxima entre medias, cercana a 1.8 puntos porcentuales, es pequeña frente a la variación temporal. Con solo unas diez observaciones por día y cambios de nivel, la gráfica no demuestra diferencias sistemáticas. Sugiere una estacionalidad semanal débil, que se contrasta con STL, correlogramas y modelos.
 :::
 
 ### Suavizado de la serie con media móvil (6 días)
@@ -424,12 +433,10 @@ lines(x = datos_diarios$date, y = media_movil_6, col = "red", lwd = 3)
 
 **Interpretación de la gráfica:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Qué revela la media móvil que no era evidente en la serie original?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+La media móvil de seis jornadas atenúa las oscilaciones diarias y permite distinguir una caída durante enero, un repunte hacia el final de ese mes, el descenso de mediados y finales de febrero y una recuperación al final. Los cambios del nivel local son más claros que en la línea original. Este suavizado centrado es descriptivo: usa observaciones de ambos lados y no se utiliza como predictor disponible en tiempo real.
 :::
 
 ### Remuestreo de la serie temporal
@@ -464,12 +471,10 @@ plot(
 
 **Interpretación de la gráfica:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿El remuestreo semanal aclara el comportamiento? ¿Conviene modelar la serie semanal o la diaria? Justifique.
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+El promedio semanal aclara los cambios de nivel: pasa aproximadamente de 78.5 % en la semana del 3 de enero a 67.4 % en la del 21 de febrero y recupera 73.2 % en la última semana parcial. Hay **11 semanas calendario agrupadas**, pero la primera tiene un día y la última cinco; solo nueve están completas. Se prefiere modelar la serie diaria de jornadas: conserva 60 posiciones frente a apenas 11 promedios semanales y permite pronosticar cada jornada. La serie semanal se usa como apoyo visual, teniendo presente su desigual cobertura.
 :::
 
 ## 3.2. Construcción del modelo
@@ -545,7 +550,7 @@ abline(h = 0, lty = 2)
 ```
 
 ```{r}
-# Peso relativo de cada componente (varianza)
+# Varianza de cada componente (no son proporciones aditivas)
 round(c(
   Var_tendencia = var(componente_tendencia),
   Var_estacional = var(componente_estacional),
@@ -555,12 +560,12 @@ round(c(
 
 **Resultado de la descomposición:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* Interprete cada panel (data, seasonal, trend, remainder). ¿Qué componente domina la serie? ¿Qué tan importante es la estacionalidad?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+El panel `data` presenta los cambios observados. `trend` recoge las variaciones lentas del nivel, incluida la caída de febrero y la recuperación final. `seasonal` recoge un patrón de seis jornadas impuesto como periódico: jueves -0.0106, sábado +0.0074, domingo -0.0055, lunes +0.0010, martes +0.0087 y miércoles -0.0011, en unidades de proporción. `remainder` contiene fluctuaciones no explicadas por los dos componentes.
+
+Las varianzas son 0.001271 para tendencia, 0.000047 para estacionalidad y 0.000760 para remanente. Predomina la tendencia local y la componente estacional es pequeña. Estas varianzas no son porcentajes aditivos de explicación, porque los componentes pueden covariar. Obtener un patrón periódico con STL tampoco demuestra que ese patrón mejore el pronóstico.
 :::
 
 ### 3.2.2. Comportamiento de estadísticos (media móvil y varianza) y estacionariedad
@@ -582,8 +587,8 @@ par(mfrow = c(1, 1))
 ```
 
 ```{r}
-# Media y varianza de cada semana laboral (cada ciclo estacional)
-semana <- floor(time(serie_prod))
+# Media y varianza por bloques consecutivos de seis jornadas
+semana <- (seq_along(serie_prod) - 1L) %/% 6L + 1L
 
 data.frame(
   Semana = unique(semana),
@@ -594,12 +599,10 @@ data.frame(
 
 **Interpretación de las gráficas:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿La media móvil y la desviación estándar móvil permanecen constantes? ¿Qué muestran la media y la varianza de cada semana (ciclo estacional)? ¿Hay evidencia de no estacionariedad?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+La media móvil de 12 jornadas varía aproximadamente entre **0.6770 y 0.7779**, y la desviación estándar móvil entre **0.0168 y 0.0559**. Por tanto, el nivel y la dispersión locales no permanecen constantes en la muestra. Las medias y varianzas por bloque también cambian. Es evidencia descriptiva compatible con no estacionariedad en nivel, pero la variabilidad de estimaciones en ventanas cortas no demuestra por sí sola heterocedasticidad. Se complementa con ADF y KPSS. Estacionalidad es repetición por ciclo; estacionariedad es estabilidad de propiedades estadísticas: son conceptos diferentes.
 :::
 
 **PRUEBAS DE ESTACIONARIEDAD (ADF y KPSS)**
@@ -627,12 +630,10 @@ cat("No. d sugerido = ", ndiffs(serie_prod))
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Qué concluyen las pruebas ADF y KPSS? ¿Coinciden? ¿Cuántas diferenciaciones (d y D) se sugieren?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+En la serie original, ADF obtiene estadístico -1.5645 y **p = 0.7508**, por lo que no se rechaza la raíz unitaria. KPSS de nivel obtiene 0.6008 y **p = 0.0226**, por lo que se rechaza estacionariedad en nivel al 5 %. Las conclusiones son compatibles, aunque ninguna prueba demuestra por sí sola que una raíz unitaria sea la única explicación. `ndiffs()` recomienda **d = 1** y `nsdiffs()` **D = 0**: una diferencia ordinaria, sin diferencia estacional.
 :::
 
 **DIFERENCIACIÓN:**
@@ -662,12 +663,10 @@ kpss.test(serie_diff)
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿La serie diferenciada oscila alrededor de cero? ¿Qué dicen las pruebas sobre la serie diferenciada?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+La primera diferencia oscila alrededor de cero, sin el descenso persistente del nivel original. ADF da -5.8782 y un p menor que 0.01 (el paquete muestra 0.01 como límite); se rechaza raíz unitaria. KPSS da 0.0725 y un p mayor que 0.10; no se rechaza estacionariedad en nivel. `ndiffs(serie_diff)` sugiere cero diferencias adicionales. Se conserva **d = 1**, evitando sobrediferenciar.
 :::
 
 ### 3.2.3. Determinación de los parámetros con Correlogramas (ACF y PACF)
@@ -690,12 +689,10 @@ par(mfrow = c(1, 1))
 
 **Interpretación de las gráficas:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* Describa el patrón de la ACF y la PACF de la serie original. ¿Qué indican sobre la estacionariedad y la estacionalidad?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+La ACF original es positiva y elevada en los primeros rezagos: aproximadamente 0.598, 0.449, 0.473 y 0.508 en las jornadas 1 a 4, antes de decaer. La PACF tiene su mayor pico en el primer rezago (0.598), sin un corte concluyente que determine por sí solo un AR puro. La persistencia es compatible con los cambios de nivel y con la necesidad de diferenciar. No se ve una sucesión fuerte de picos en 6, 12, 18 y 24 jornadas que obligue a un modelo estacional. Las bandas son aproximadas y los múltiples rezagos deben interpretarse en conjunto.
 :::
 
 ```{r}
@@ -708,12 +705,10 @@ par(mfrow = c(1, 1))
 
 **Interpretación de las gráficas:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Qué patrón muestran la ACF y la PACF de la serie diferenciada (se cortan o decaen)? ¿Qué valores de p y q sugieren? ¿Hay picos en los rezagos estacionales?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Después de diferenciar, la ACF muestra un primer coeficiente negativo cercano a **-0.302**, un segundo de -0.221 y valores posteriores en general pequeños; la PACF tiene valores negativos destacados al comienzo (-0.302, -0.344). El patrón sugiere probar un **MA(1) sobre las diferencias**, es decir ARIMA(0,1,1), como candidato parsimonioso. No es un corte perfecto ni una identificación única; se compara con modelos más amplios. No hay picos repetidos importantes en múltiplos de seis que justifiquen P, D o Q positivos.
 :::
 
 ### 3.2.4. Construcción de los modelos y significancia
@@ -737,12 +732,16 @@ coeftest(modelo_arima)
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Qué modelo seleccionó auto.arima()? Explique el significado de p, d y q, los coeficientes y su significancia (coeftest), y las métricas AIC, RMSE, MAE y MAPE.
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+La búsqueda automática no estacional selecciona **ARIMA(2,1,2)**: dos términos autorregresivos, una diferencia ordinaria y dos términos de media móvil, sin deriva. Para $W_t=Y_t-Y_{t-1}$, el modelo estimado es:
+
+$$W_t=0.5221W_{t-1}-0.6068W_{t-2}+\varepsilon_t-1.1135\varepsilon_{t-1}+0.7667\varepsilon_{t-2}.$$
+
+Los coeficientes `ar1`, `ar2`, `ma1` y `ma2` tienen p-valores 0.001916, 0.00001918, 4.791e-11 y 7.264e-09: todos son significativos al 5 % según las pruebas asintóticas. Describen dependencia temporal de cambios y errores pasados; no efectos causales de las condiciones de trabajo.
+
+El AIC es **-218.99**, AICc -217.86 y BIC -208.60. Menores valores favorecen un compromiso entre ajuste y complejidad entre modelos comparables; un AIC negativo es válido. El RMSE de ajuste es **0.03404** (3.40 puntos porcentuales), MAE **0.02692** (2.69 puntos) y MAPE **3.6846 %**. RMSE penaliza más los errores grandes; MAE mide el error absoluto medio, y MAPE el error relativo porcentual. Son métricas dentro de la muestra y no garantizan el mismo desempeño futuro.
 :::
 
 **Modelo SARIMA (selección automática, con componente estacional)**
@@ -775,12 +774,12 @@ coeftest(modelo_sarima_s)
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿El auto.arima() con seasonal = TRUE incluyó términos estacionales? ¿Qué ocurre al forzar una diferenciación estacional (sma1)? ¿Se justifica un SARIMA?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Al permitir estacionalidad, `auto.arima()` selecciona **ARIMA(0,1,1)**, sin términos estacionales; permitirlos no obliga a incorporarlos. La búsqueda predeterminada es heurística y puede recorrer rutas diferentes, por lo que no se interpreta esa diferencia como prueba de superioridad global. El candidato forzado SARIMA(0,1,1)(0,1,1)[6] estima `ma1 = -0.5708` y `sma1` aproximadamente **-1**, en el límite de invertibilidad. Aunque el test de Wald de `sma1` muestra p = 0.000211, su proximidad al límite vuelve delicada esa inferencia y es compatible con sobrediferenciación estacional.
+
+Dado que `nsdiffs()` recomienda D = 0, el patrón semanal es pequeño y el SARIMA empeora la validación de la última semana, no se justifica forzar estacionalidad. Sus AIC/BIC se muestran como descripción, pero **no se comparan directamente** con los de D = 0 para decidir, pues cambian las diferencias y las observaciones efectivas de la verosimilitud.
 :::
 
 **Diagnóstico de residuos del modelo ARIMA**
@@ -796,7 +795,7 @@ Box.test(
   residuals(modelo_arima),
   lag = 12, # Dos semanas laborales
   type = "Ljung-Box",
-  fitdf = 4 # p + q = 2 + 2
+  fitdf = sum(arimaorder(modelo_arima)[c("p", "q")]) # Grados de libertad según el modelo ajustado
 )
 ```
 
@@ -807,12 +806,10 @@ shapiro.test(residuals(modelo_arima))
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Los residuos se comportan como ruido blanco (gráfica, ACF, histograma)? ¿Qué concluye la prueba de Ljung-Box? ¿Son normales?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Los residuos del ARIMA(2,1,2) están aproximadamente centrados en cero y no muestran un patrón persistente evidente. Ljung-Box a 12 rezagos, con `fitdf = p + q = 4`, da **Q = 4.5431**, 8 grados de libertad y **p = 0.8051**. No se rechaza ausencia de autocorrelación hasta ese conjunto de rezagos; ello no demuestra independencia completa. Shapiro-Wilk da **W = 0.9835, p = 0.5909**: no hay evidencia suficiente para rechazar normalidad. El diagnóstico es compatible con ruido blanco aproximadamente normal, con la cautela de una muestra de solo 60 posiciones.
 :::
 
 ### 3.2.5. Ajuste a la predicción del modelo
@@ -855,12 +852,10 @@ plot(
 
 **Interpretación de las gráficas:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Qué tan bien sigue el ajuste a la serie observada? ¿Qué predice el modelo para la próxima semana laboral? ¿Cómo se comportan los intervalos de confianza?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+El ajuste acompaña el nivel general, aunque no reproduce todas las oscilaciones ni los extremos; su MAE de 2.69 puntos porcentuales resume esa discrepancia dentro de la muestra. Los siguientes seis pronósticos puntuales están entre **72.32 % y 73.80 %**, con una subida inicial y posterior estabilización alrededor de 73 %. Los intervalos de **predicción**, no de confianza de una media fija, se amplían con el horizonte: al 95 % van de [65.35 %, 79.29 %] para la primera jornada a [61.64 %, 84.40 %] para la sexta. Expresan incertidumbre considerable y dependen de que la dinámica estimada continúe.
 :::
 
 ### 3.2.6. Metodología Box-Jenkins
@@ -891,12 +886,10 @@ par(mfrow = c(1, 1))
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* Con base en nsdiffs(), ndiffs(), KPSS y los correlogramas, ¿qué valores de d, D, p, q, P y Q se identifican? ¿Cuál es el modelo candidato?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+La identificación manual combina `ndiffs = 1`, `nsdiffs = 0`, la evidencia ADF/KPSS y la ACF negativa en el primer rezago tras diferenciar. Se propone **ARIMA(0,1,1)**, equivalente a (p,d,q) = (0,1,1) y (P,D,Q) = (0,0,0). Es un candidato inicial sencillo, no una conclusión obligatoria de los correlogramas. Se estima y diagnostica, se amplía con términos adicionales y se compara con el ARIMA(2,1,2) automático antes de elegir.
 :::
 
 # ETAPA 2: ESTIMACIÓN
@@ -918,12 +911,10 @@ coeftest(modelo_bj)
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Cuánto vale el coeficiente estimado? ¿Es significativo? ¿Qué significa en términos prácticos?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+El coeficiente estimado es **ma1 = -0.58464**, con error estándar 0.10098, z = -5.7897 y **p = 7.051e-09**. Es significativo al 5 %. Su ecuación es $\Delta Y_t=\varepsilon_t-0.58464\varepsilon_{t-1}$. Un choque positivo tiene una compensación parcial en el cambio de la siguiente jornada; no implica que la productividad baje 58.46 %. Para horizontes mayores que uno, el pronóstico del nivel queda constante porque no hay deriva ni términos AR.
 :::
 
 # ETAPA 3: DIAGNÓSTICO
@@ -950,12 +941,10 @@ shapiro.test(residuals(modelo_bj))
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Los residuos del modelo Box-Jenkins son ruido blanco? ¿Qué indica la prueba de Ljung-Box (con fitdf)? ¿Y la normalidad?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Ljung-Box del ARIMA(0,1,1), con 12 rezagos y `fitdf = 1`, produce **Q = 16.480**, 11 grados de libertad y **p = 0.1242**: no se rechaza ausencia de autocorrelación en esos rezagos. Shapiro-Wilk da **W = 0.9881, p = 0.8277**, sin rechazo de normalidad. El modelo es aceptable como aproximación y no presenta evidencia suficiente de dependencia residual según esta prueba; ello no prueba independencia ni asegura que sea el mejor pronosticador. Su diagnóstico es menos holgado que el del ARIMA(2,1,2).
 :::
 
 **Verificación de sobreajuste (overfitting)**
@@ -993,12 +982,12 @@ data.frame(
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Los parámetros agregados son significativos? ¿Mejoran el AIC y el BIC? ¿Cómo se compara el modelo Box-Jenkins con el ARIMA(2,1,2) de auto.arima()?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Al ampliar el ARIMA(0,1,1), el AR adicional del ARIMA(1,1,1) no es significativo (p = 0.6269), el segundo MA del ARIMA(0,1,2) tampoco (p = 0.4530), ni el AR estacional (p = 0.5511). Sus AIC/BIC empeoran frente al candidato sencillo: -213.33/-207.10, -213.61/-207.38 y -213.43/-207.20, respectivamente, frente a **-215.08/-210.93**.
+
+El ARIMA(2,1,2) sí mejora AIC (**-218.99**) y AICc (**-217.86**) y sus cuatro coeficientes son significativos, pero su BIC (**-208.60**) es peor que el del modelo sencillo. Así, AIC/AICc favorecen el modelo más amplio y BIC la parsimonia. No basta agregar parámetros ni observar significancia: la decisión se apoya además en residuos y validación temporal. La comparación de criterios se limita aquí a modelos con d = 1 y D = 0.
 :::
 
 # ETAPA 4: PRONÓSTICO
@@ -1063,12 +1052,12 @@ legend(
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* Compare RMSE, MAE y MAPE de los modelos en el conjunto de prueba. ¿Cuál pronostica mejor la última semana? ¿Qué muestra la gráfica?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Se usan **54 jornadas para ajustar y seis para comparar**, del 5 al 11 de marzo de 2015, excluyendo el viernes 6. En esa ventana, el ingenuo tiene el menor **RMSE (0.0185)**, seguido del ARIMA(2,1,2) (0.0204), Box-Jenkins (0.0369) y SARIMA (0.0470). En cambio, ARIMA(2,1,2) obtiene el menor **MAE (0.0154)** y **MAPE (2.0850 %)**, ligeramente mejores que el ingenuo (0.0157 y 2.1308 %). La gráfica muestra que Box-Jenkins queda por debajo de buena parte de los valores reales y el ARIMA más amplio sigue mejor su nivel.
+
+Por tanto, no hay un ganador único según todas las métricas, y una sola semana es insuficiente. Aunque los coeficientes se reestiman solo con entrenamiento, los órdenes se propusieron tras explorar la serie completa: esta comparación es **retrospectiva y exploratoria**, no una evaluación final completamente independiente de la selección de modelo.
 :::
 
 ### Validación cruzada con origen móvil
@@ -1085,12 +1074,24 @@ e_arima <- tsCV(serie_prod, fc_arima, h = 6, initial = 30)
 e_bj <- tsCV(serie_prod, fc_bj, h = 6, initial = 30)
 e_ingenuo <- tsCV(serie_prod, rwf, h = 6, initial = 30)
 
-# RMSE por horizonte de pronóstico
-rmse_h <- rbind(
-  "ARIMA(2,1,2) auto.arima" = sqrt(colMeans(e_arima^2, na.rm = TRUE)),
-  "ARIMA(0,1,1) Box-Jenkins" = sqrt(colMeans(e_bj^2, na.rm = TRUE)),
-  "Ingenuo (naive)" = sqrt(colMeans(e_ingenuo^2, na.rm = TRUE))
-)
+# RMSE sobre pares origen-objetivo comunes y sin información futura de imputación.
+# La jornada interpolada requiere su vecino siguiente: no está disponible hasta entonces.
+matrices_cv <- list(e_arima, e_bj, e_ingenuo)
+indice_imputado <- which(datos_diarios$imputado)
+rmse_h <- matrix(NA_real_, nrow = 3, ncol = 6,
+                 dimnames = list(c("ARIMA(2,1,2) auto.arima",
+                                   "ARIMA(0,1,1) Box-Jenkins", "Ingenuo (naive)"),
+                                 paste0("h=", 1:6)))
+n_cv <- integer(6)
+for (j in 1:6) {
+  origen <- seq_len(nrow(e_arima))
+  comunes <- Reduce(`&`, lapply(matrices_cv, function(e) is.finite(e[, j])))
+  comunes <- comunes & !((origen + j) %in% indice_imputado) &
+    !(origen %in% c(indice_imputado - 1L, indice_imputado))
+  n_cv[j] <- sum(comunes)
+  rmse_h[, j] <- vapply(matrices_cv, function(e) sqrt(mean(e[comunes, j]^2)), numeric(1))
+}
+print(data.frame(Horizonte = 1:6, Pares_validos = n_cv))
 
 round(rmse_h, 4)
 ```
@@ -1114,12 +1115,12 @@ legend("topleft", legend = rownames(rmse_h), col = c("darkgreen", "blue", "gray5
 
 **Interpretación:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Qué modelo tiene menor RMSE en cada horizonte? ¿Cambia la conclusión de la validación simple? ¿Qué modelo es más conveniente y por qué?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+La comparación móvil usa los mismos pares origen-objetivo válidos para los tres modelos en cada horizonte. Excluye pronósticos hacia el día imputado y los orígenes que dispondrían de su vecino futuro. Los RMSE del ARIMA(2,1,2), de h = 1 a 6, son aproximadamente **0.0338, 0.0379, 0.0412, 0.0426, 0.0480 y 0.0557**; los de Box-Jenkins son **0.0339, 0.0387, 0.0427, 0.0458, 0.0520 y 0.0584**. El ingenuo obtiene **0.0385, 0.0432, 0.0461, 0.0446, 0.0498 y 0.0605**. Se comparan 27, 25, 24, 23, 22 y 21 errores válidos, respectivamente.
+
+ARIMA(2,1,2) tiene el menor RMSE en cada horizonte en esta comparación; la diferencia con Box-Jenkins a una jornada es mínima. La ventaja del ingenuo en la última semana no se mantiene al usar varios orígenes. Se selecciona **ARIMA(2,1,2)** para el pronóstico de seis jornadas por su desempeño comparativo, AICc y residuos, reconociendo que BIC favorece el modelo sencillo. Los orígenes se solapan y los órdenes fueron propuestos explorando todos los datos: no se afirma significancia estadística de la ventaja ni generalización garantizada; se necesita una nueva ventana temporal para confirmarla.
 :::
 
 ### Pronóstico final
@@ -1128,6 +1129,13 @@ _Escriba aquí su análisis..._
 # Pronóstico con el modelo seleccionado (ARIMA(2,1,2)), estimado con toda la serie
 pronostico_final <- forecast(modelo_arima, h = 6)
 pronostico_final
+fechas_futuras <- seq(max(datos_diarios$date) + 1, by = "day", length.out = 10)
+fechas_futuras <- fechas_futuras[wday(fechas_futuras) != 6][1:6]
+tabla_pronostico <- data.frame(
+  Fecha = fechas_futuras, Pronostico = as.numeric(pronostico_final$mean),
+  Inferior_80 = pronostico_final$lower[, "80%"], Superior_80 = pronostico_final$upper[, "80%"],
+  Inferior_95 = pronostico_final$lower[, "95%"], Superior_95 = pronostico_final$upper[, "95%"])
+knitr::kable(tabla_pronostico, digits = 4, row.names = FALSE)
 ```
 
 ```{r}
@@ -1151,20 +1159,46 @@ mean(datos_diarios$productividad_objetivo)
 
 **Interpretación de la gráfica:**
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* ¿Qué productividad se espera la próxima semana? ¿Se cumplirá la meta? ¿Qué tan amplios son los intervalos? ¿Cómo se compara con el modelo Box-Jenkins?
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Las próximas seis jornadas después del 11 de marzo de 2015 son **12, 14, 15, 16, 17 y 18 de marzo**. Sus pronósticos son **72.32 %, 73.10 %, 73.80 %, 73.69 %, 73.21 % y 73.02 %**, con promedio cercano a **73.19 %**. Frente a la meta histórica media de 72.93 %, cinco pronósticos puntuales quedan por encima y el primero por debajo, con márgenes pequeños. **No puede asegurarse el cumplimiento**: todos los intervalos al 95 % contienen esa referencia y las metas futuras reales no se conocen.
+
+Box-Jenkins pronostica 73.35 % constante para las seis jornadas. ARIMA(2,1,2) incorpora una oscilación moderada alrededor de ese nivel. Sus intervalos al 95 % se amplían hasta [61.64 %, 84.40 %] en la sexta jornada. Son proyecciones históricas posteriores al cierre de esta base de 2015, no pronósticos de la fábrica para 2026.
 :::
 
 # RESUMEN Y CONCLUSIONES
 
-::: {style="color: #1f4e79; background-color: #eef4fb; padding: 10px; border-left: 4px solid #1f4e79"}
-> ✍️ **Espacio para el análisis del grupo.**
->
-> *Guía:* Resuma los hallazgos principales del proyecto: características de la serie, modelos construidos, resultado del diagnóstico, comparación entre auto.arima() y Box-Jenkins, modelo seleccionado y pronóstico. Incluya recomendaciones para la gerencia.
+::: {.interpretacion}
+**Análisis del grupo.**
 
-_Escriba aquí su análisis..._
+Se analizaron **1197 registros de equipos y departamentos**, agregados en 59 días observados y una jornada interpolada. La productividad diaria media fue **73.33 %**, apenas 0.40 puntos porcentuales por encima de la meta media. Acabado presentó mayor variabilidad que costura. La serie muestra cambios de nivel, especialmente una caída en febrero; la estacionalidad semanal es débil. ADF, KPSS y las funciones de diferenciación respaldan **d = 1 y D = 0**.
+
+El modelo automático no estacional fue **ARIMA(2,1,2)** y la identificación manual Box-Jenkins propuso **ARIMA(0,1,1)**. Ambos presentan diagnósticos residuales aceptables. El primero tiene menor AIC/AICc y el segundo menor BIC. El ingenuo fue mejor en RMSE en la última semana, mientras que la comparación móvil corregida favoreció ARIMA(2,1,2) en los seis horizontes. Se selecciona este último de manera provisional para proyectar las seis jornadas siguientes a la muestra, con valores cercanos al **73.2 %** e intervalos amplios.
+
+Para la gerencia se recomienda planear con márgenes de incertidumbre, revisar las causas operativas de la caída de febrero y la variabilidad de acabado, verificar el día ausente y los rendimientos superiores al 100 %, y recopilar más jornadas antes de usar el modelo como apoyo habitual. Conviene comparar después promedios ponderados y modelos por departamento, actualizar los ajustes y confirmar el desempeño con datos nuevos. Este análisis describe asociaciones temporales; no permite atribuir causalmente la productividad a incentivos, horas extra u otras variables que no se modelaron.
 :::
+
+
+# Referencias y reproducibilidad
+
+UCI Machine Learning Repository. (2020). *Productivity Prediction of Garment Employees* [Conjunto de datos]. DOI: [10.24432/C51S6D](https://doi.org/10.24432/C51S6D). [Ficha y diccionario de variables](https://archive.ics.uci.edu/dataset/597/productivity+prediction+of+garment+employees). Consulta: 1 de diciembre de 2026. Licencia CC BY 4.0.
+
+El CSV original se conserva en `datasets/garments_worker_productivity.csv`. Los valores se calculan con R; los p-valores y métricas citados corresponden a las versiones indicadas abajo. La selección automática puede cambiar con versiones del paquete o ajustes de búsqueda. Los modelos fijos de validación son ARIMA(2,1,2), ARIMA(0,1,1) y el SARIMA indicado; sus etiquetas no significan una nueva selección automática en cada origen.
+
+Para reproducir, abrir este archivo en RStudio y pulsar **Knit**, o ejecutar `rmarkdown::render("garment-productivity-time-series.Rmd")` desde esta carpeta, con los paquetes cargados al inicio instalados. Los nombres de integrantes deben completarse con los datos reales antes de entregar.
+
+```{r exportar-resultados, include=FALSE}
+dir.create("resultados", showWarnings = FALSE)
+write.csv(datos_diarios, "resultados/serie_diaria.csv", row.names = FALSE)
+write.csv(tabla_pronostico, "resultados/pronostico_final.csv", row.names = FALSE)
+write.csv(errores, "resultados/errores_ultima_semana.csv")
+write.csv(rmse_h, "resultados/rmse_validacion_movil.csv")
+write.csv(data.frame(Horizonte = 1:6, Pares_validos = n_cv),
+          "resultados/pares_validacion_movil.csv", row.names = FALSE)
+writeLines(capture.output(sessionInfo()), "resultados/versiones_R.txt")
+```
+
+```{r versiones}
+sessionInfo()
+```

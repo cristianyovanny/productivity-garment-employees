@@ -1,0 +1,22 @@
+PROYECTO FINAL - PRODUCTIVIDAD EN CONFECCIONES
+
+ENTREGA
+- garment-productivity-time-series.Rmd: cuaderno editable con las 27 interpretaciones, modelos, diagnóstico y conclusiones.
+- datasets/garments_worker_productivity.csv: datos originales sin cambios.
+- garment-productivity-time-series.nb.html: cuaderno ejecutado, con código, resultados y gráficas.
+- resultados/: serie diaria, errores, validación móvil, pronóstico y versiones de R.
+
+ANTES DE ENTREGAR
+Completar los nombres reales de los integrantes en author del Rmd y volver a renderizar.
+El PDF de instrucciones solicita el R Markdown y los datos. El HTML y las tablas se incluyen para facilitar la revisión.
+
+REPRODUCIR
+Abrir el Rmd en RStudio y pulsar Knit. La carpeta de trabajo debe contener datasets.
+Instalar si hacen falta: dplyr, lubridate, zoo, tseries, forecast, lmtest, knitr y rmarkdown.
+Comando: rmarkdown::render("garment-productivity-time-series.Rmd")
+
+APORTE COMPLETADO
+27 respuestas e interpretación estadística; conclusiones y recomendaciones; corrección del idioma de días; quarter ordenado; grados de libertad de Ljung-Box calculados; validación móvil sobre pares comunes, excluyendo objetivos imputados y orígenes que usarían información futura; fechas reales del pronóstico; referencias y exportación de resultados.
+
+ALCANCE
+La comparación de órdenes es exploratoria, pues se identificaron tras examinar toda la serie. El pronóstico corresponde a marzo de 2015. El modelo no asegura cumplimiento de metas futuras ni identifica causas de productividad.
